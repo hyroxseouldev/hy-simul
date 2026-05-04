@@ -1,68 +1,35 @@
-import Image from "next/image";
+import { connection } from "next/server";
 
-import { Button } from "@/components/ui/button";
+import { AuthBootstrap } from "@/components/shared/auth-bootstrap";
+import { RaceBoard } from "@/components/shared/race-board";
+import { createClient } from "@/lib/supabase/server";
+import { createSupabaseRaceRepository } from "@/model/race/supabase-race.repository";
 
-export default function Home() {
+export default async function Home() {
+  await connection();
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const races = user ? await createSupabaseRaceRepository(supabase).listByCurrentUser() : [];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <Button size="lg">shadcn/ui Button</Button>
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="flex-1 bg-[radial-gradient(circle_at_top_left,var(--muted),transparent_34%),linear-gradient(135deg,var(--background),var(--muted))] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl flex-col gap-6">
+        <section className="rounded-3xl bg-primary px-6 py-8 text-primary-foreground shadow-xl sm:px-8 lg:px-10">
+          <div className="max-w-4xl">
+            <p className="text-sm font-medium uppercase tracking-[0.32em] text-primary-foreground/60">Split.IO</p>
+            <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-6xl">HYROX 타임랩을 한 화면에서 병렬 기록하세요.</h1>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-primary-foreground/75">
+              Run 구간 사이의 Ski, Sled Push, Sled Pull, Burpee Broad Jump, Rowing, Farmers Carry, Lunges, Wall Balls In/Out을 순서대로 체크합니다.
+            </p>
+          </div>
+        </section>
+
+        <AuthBootstrap hasSession={Boolean(user)} />
+        <RaceBoard hasSession={Boolean(user)} races={races} />
+      </div>
+    </main>
   );
 }
