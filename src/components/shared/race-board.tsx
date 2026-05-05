@@ -1,6 +1,13 @@
+"use client";
+
+import { Grid3X3, Rows3 } from "lucide-react";
+import { useState } from "react";
+
 import { CreateRaceForm } from "./create-race-form";
 import { RaceTimerCard } from "./race-timer-card";
 
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 import type { RaceCard } from "@/model/race/race.types";
 
 type RaceBoardProps = {
@@ -9,15 +16,41 @@ type RaceBoardProps = {
 };
 
 export function RaceBoard({ hasSession, races }: RaceBoardProps) {
+  const [layout, setLayout] = useState<"single" | "grid">("grid");
   const runningCount = races.filter((race) => race.status === "running").length;
 
   return (
     <div className="space-y-6">
-      <div className="ml-auto flex w-fit flex-col gap-3 rounded-2xl bg-card/80 p-4 text-card-foreground shadow-sm ring-1 ring-border sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-lg font-semibold">Simulation Cards</h2>
-          <p className="text-sm text-muted-foreground">실행 중 {runningCount}/10</p>
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <ToggleGroup
+            aria-label="카드 정렬 선택"
+            onValueChange={(value) => {
+              if (value === "single" || value === "grid") {
+                setLayout(value);
+              }
+            }}
+            type="single"
+            value={layout}
+            variant="outline"
+          >
+            <ToggleGroupItem
+              aria-label="1열 보기"
+              className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-sm"
+              value="single"
+            >
+              <Rows3 />
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              aria-label="3열 보기"
+              className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-sm"
+              value="grid"
+            >
+              <Grid3X3 />
+            </ToggleGroupItem>
+          </ToggleGroup>
         </div>
+        <span className="text-sm font-medium text-muted-foreground">실행 중 {runningCount}/10</span>
         <CreateRaceForm disabled={!hasSession} runningCount={runningCount} />
       </div>
       {races.length === 0 ? (
@@ -26,7 +59,7 @@ export function RaceBoard({ hasSession, races }: RaceBoardProps) {
           <p className="mt-2 text-sm text-muted-foreground">이름과 디비전을 입력하면 HYROX 시뮬레이션 타임랩이 시작됩니다.</p>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <div className={cn("grid items-start gap-4", layout === "single" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3")}>
           {races.map((race) => (
             <RaceTimerCard key={race.id} race={race} />
           ))}

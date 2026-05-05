@@ -5,9 +5,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { deleteRaceAction, recordLapAction } from "@/action/race/race.actions";
+import { RaceSplitsDialog } from "@/components/shared/race-splits-dialog";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { getLapStepLabel, getNextLapStep } from "@/model/race/hyrox-laps";
 import type { LapEvent, RaceCard } from "@/model/race/race.types";
 
@@ -102,53 +105,70 @@ export function RaceTimerCard({ race }: RaceTimerCardProps) {
 
   return (
     <Card className="shadow-sm">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {race.name}
-          <Badge variant={isFinished ? "secondary" : "default"}>{isFinished ? "Finished" : "Running"}</Badge>
-        </CardTitle>
-        <CardDescription>{race.division}</CardDescription>
-        <CardAction>
-          <Button aria-label="카드 삭제" disabled={isDeleting} onClick={handleDeleteRace} size="icon-sm" type="button" variant="ghost">
-            {isDeleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
-          </Button>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="rounded-xl bg-primary p-5 text-primary-foreground">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-[0.24em] text-primary-foreground/60">
-            <Flag className="size-3" />
-            Total Time
+      <Accordion type="single" collapsible>
+        <AccordionItem className="border-none" value={race.id}>
+          <div className="px-6 pt-6">
+            <AccordionTrigger className="min-w-0 items-center rounded-lg p-0 hover:no-underline">
+              <div className="flex min-w-0 flex-1 items-center gap-3 pr-3 text-left">
+                <CardTitle className="min-w-0 flex-1 truncate">{race.name}</CardTitle>
+                <span className="hidden min-w-0 max-w-28 truncate text-sm text-muted-foreground sm:inline">{race.division}</span>
+                <span className="shrink-0 font-mono text-lg font-semibold tabular-nums text-foreground">{formatDuration(elapsed)}</span>
+                <span className="shrink-0 text-xs uppercase tracking-[0.18em] text-muted-foreground">{race.lapEvents.length}/16</span>
+                <Badge className="shrink-0" variant={isFinished ? "secondary" : "default"}>
+                  {isFinished ? "Finished" : "Running"}
+                </Badge>
+              </div>
+            </AccordionTrigger>
           </div>
-          <div className="mt-2 font-mono text-4xl font-semibold tabular-nums">{formatDuration(elapsed)}</div>
-        </div>
 
-        <Button className="w-full" disabled={isFinished || !nextStep || isRecording} onClick={handleRecordLap} type="button">
-          {isRecording ? <Loader2 className="animate-spin" /> : <Timer />}
-          {isRecording ? "기록 중" : (nextStep?.label ?? "Complete")}
-        </Button>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            <span>Lap Timeline</span>
-            <span>{race.lapEvents.length}/16</span>
-          </div>
-          <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
-            {race.lapEvents.length === 0 ? (
-              <div className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">첫 랩을 기다리는 중입니다.</div>
-            ) : (
-              race.lapEvents.map((event, index) => (
-                <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm" key={event.id}>
-                  <span>{getLapStepLabel(event)}</span>
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                    +{getSplit(race.startedAt, event, race.lapEvents[index - 1])}
-                  </span>
+          <AccordionContent className="pt-0 pb-0">
+            <CardContent className="space-y-5 pt-5">
+              <div className="rounded-xl bg-primary p-5 text-primary-foreground">
+                <div className="flex items-center gap-2 text-xs uppercase tracking-[0.24em] text-primary-foreground/60">
+                  <Flag className="size-3" />
+                  Total Time
                 </div>
-              ))
-            )}
-          </div>
-        </div>
-      </CardContent>
+                <div className="mt-2 font-mono text-4xl font-semibold tabular-nums">{formatDuration(elapsed)}</div>
+              </div>
+
+              <Button className="w-full" disabled={isFinished || !nextStep || isRecording} onClick={handleRecordLap} type="button">
+                {isRecording ? <Loader2 className="animate-spin" /> : <Timer />}
+                {isRecording ? "기록 중" : (nextStep?.label ?? "Complete")}
+              </Button>
+
+              {isFinished ? <RaceSplitsDialog race={race} /> : null}
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                  <span>Lap Timeline</span>
+                  <span>{race.lapEvents.length}/16</span>
+                </div>
+                <ScrollArea className="h-56 rounded-lg border">
+                  <div className="space-y-2 p-2">
+                    {race.lapEvents.length === 0 ? (
+                      <div className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">첫 랩을 기다리는 중입니다.</div>
+                    ) : (
+                      race.lapEvents.map((event, index) => (
+                        <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm" key={event.id}>
+                          <span>{getLapStepLabel(event)}</span>
+                          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                            +{getSplit(race.startedAt, event, race.lapEvents[index - 1])}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
+              </div>
+
+              <Button className="w-full" disabled={isDeleting} onClick={handleDeleteRace} type="button" variant="destructive">
+                {isDeleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                {isDeleting ? "삭제 중" : "레이스 삭제"}
+              </Button>
+            </CardContent>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
     </Card>
   );
 }

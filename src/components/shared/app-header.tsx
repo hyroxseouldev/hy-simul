@@ -1,17 +1,22 @@
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { UsageGuideDialog } from "@/components/shared/usage-guide-dialog";
 
 export function AppHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-6 lg:px-8">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">S</div>
+    <header className="sticky top-0 z-40 bg-background px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto grid h-20 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-4">
+        <div />
+        <div className="flex items-center justify-center gap-4">
+          <div className="flex size-12 items-center justify-center rounded-2xl bg-primary text-xl font-bold text-primary-foreground shadow-sm">S</div>
           <div>
-            <p className="text-lg font-semibold tracking-tight">Split.IO</p>
-            <p className="text-xs text-muted-foreground">HYROX split timer</p>
+            <p className="text-2xl font-semibold tracking-tight">Split.IO</p>
+            <p className="text-sm text-muted-foreground">HYROX split timer</p>
           </div>
         </div>
-        <ThemeToggle />
+        <div className="flex shrink-0 items-center justify-end gap-2">
+          <UsageGuideDialog />
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );
