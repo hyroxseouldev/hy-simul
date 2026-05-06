@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { HYROX_DIVISIONS } from "@/model/race/hyrox-laps";
+import { HYROX_AGE_GROUPS, HYROX_DIVISIONS } from "@/model/race/hyrox-laps";
 
 type CreateRaceFormProps = {
+  cardCount: number;
   disabled: boolean;
-  runningCount: number;
+  mode: "guest" | "member";
+  runningLimit: number;
 };
 
 function SubmitButton({ disabled, pending }: { disabled: boolean; pending: boolean }) {
@@ -25,7 +27,7 @@ function SubmitButton({ disabled, pending }: { disabled: boolean; pending: boole
   );
 }
 
-export function CreateRaceForm({ disabled, runningCount }: CreateRaceFormProps) {
+export function CreateRaceForm({ cardCount, disabled, mode, runningLimit }: CreateRaceFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -53,7 +55,7 @@ export function CreateRaceForm({ disabled, runningCount }: CreateRaceFormProps) 
     }
   }
 
-  const isLimitReached = runningCount >= 10;
+  const isLimitReached = cardCount >= runningLimit;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -66,7 +68,9 @@ export function CreateRaceForm({ disabled, runningCount }: CreateRaceFormProps) 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>새 레이스 시작</DialogTitle>
-          <DialogDescription>이름과 디비전을 입력하면 즉시 타이머가 시작됩니다.</DialogDescription>
+          <DialogDescription>
+            {mode === "guest" ? "비회원은 보드에 1개 레이스까지 사용할 수 있습니다. 회원가입하면 5개까지 보관하고 기록도 저장됩니다." : "이름과 디비전을 입력하면 즉시 타이머가 시작됩니다."}
+          </DialogDescription>
         </DialogHeader>
         <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
@@ -92,7 +96,24 @@ export function CreateRaceForm({ disabled, runningCount }: CreateRaceFormProps) 
               </SelectContent>
             </Select>
           </div>
-          {isLimitReached ? <p className="text-sm text-destructive">실행 중인 카드는 최대 10개입니다.</p> : null}
+          <div className="space-y-2">
+            <label className="text-sm font-medium" htmlFor="race-age-group">
+              Age Group
+            </label>
+            <Select disabled={disabled || isLimitReached} name="ageGroup">
+              <SelectTrigger id="race-age-group" className="w-full">
+                <SelectValue placeholder="Age Group 선택" />
+              </SelectTrigger>
+              <SelectContent>
+                {HYROX_AGE_GROUPS.map((ageGroup) => (
+                  <SelectItem key={ageGroup} value={ageGroup}>
+                    {ageGroup}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {isLimitReached ? <p className="text-sm text-destructive">보드에 둘 수 있는 레이스는 최대 {runningLimit}개입니다. 완료된 레이스도 포함됩니다.</p> : null}
           <SubmitButton disabled={disabled || isLimitReached} pending={pending} />
         </form>
       </DialogContent>

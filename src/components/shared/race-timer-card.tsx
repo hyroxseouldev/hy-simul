@@ -1,20 +1,24 @@
 "use client";
 
-import { Flag, Loader2, Timer, Trash2 } from "lucide-react";
+import { Check, Flag, Loader2, Pause, Play, Save, Square, Timer, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { deleteRaceAction, recordLapAction } from "@/action/race/race.actions";
+import { deleteRaceAction, finishRaceAction, pauseRaceAction, recordLapAction, resumeRaceAction, saveFinishedRaceAction } from "@/action/race/race.actions";
+import { AuthDialog } from "@/components/shared/auth-controls";
 import { RaceSplitsDialog } from "@/components/shared/race-splits-dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import type { AccountMode } from "@/model/auth/auth-mode";
 import { getLapStepLabel, getNextLapStep } from "@/model/race/hyrox-laps";
 import type { LapEvent, RaceCard } from "@/model/race/race.types";
 
 type RaceTimerCardProps = {
+  accountMode: AccountMode;
   race: RaceCard;
 };
 
@@ -27,11 +31,11 @@ function formatDuration(ms: number) {
   return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
 }
 
-function getElapsed(startedAt: string, finishedAt: string | null, now = Date.now()) {
+function getElapsed(startedAt: string, finishedAt: string | null, pausedAt: string | null, pausedDurationMs: number, now = Date.now()) {
   const start = new Date(startedAt).getTime();
-  const end = finishedAt ? new Date(finishedAt).getTime() : now;
+  const end = finishedAt ? new Date(finishedAt).getTime() : pausedAt ? new Date(pausedAt).getTime() : now;
 
-  return end - start;
+  return end - start - pausedDurationMs;
 }
 
 function getSplit(startedAt: string, event: LapEvent, previousEvent?: LapEvent) {
@@ -41,13 +45,18 @@ function getSplit(startedAt: string, event: LapEvent, previousEvent?: LapEvent) 
   return formatDuration(to - from);
 }
 
-export function RaceTimerCard({ race }: RaceTimerCardProps) {
+export function RaceTimerCard({ accountMode, race }: RaceTimerCardProps) {
   const [now, setNow] = useState(() => Date.now());
   const [isRecording, setIsRecording] = useState(false);
+  const [isPausing, setIsPausing] = useState(false);
+  const [isFinishing, setIsFinishing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const nextStep = getNextLapStep(race.lapEvents);
   const isFinished = race.status === "finished";
-  const elapsed = getElapsed(race.startedAt, race.finishedAt, now);
+  const isPaused = race.status === "paused";
+  const elapsed = getElapsed(race.startedAt, race.finishedAt, race.pausedAt, race.pausedDurationMs, now);
+  const statusLabel = isFinished ? "Finished" : isPaused ? "Paused" : "Running";
 
   async function handleRecordLap() {
     const formData = new FormData();
@@ -91,8 +100,71 @@ export function RaceTimerCard({ race }: RaceTimerCardProps) {
     }
   }
 
+  async function handlePauseToggle() {
+    const formData = new FormData();
+    formData.set("raceId", race.id);
+    setIsPausing(true);
+
+    try {
+      const result = isPaused ? await resumeRaceAction({}, formData) : await pauseRaceAction({}, formData);
+
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+
+      if (result.success) {
+        toast.success(result.success);
+      }
+    } finally {
+      setIsPausing(false);
+    }
+  }
+
+  async function handleFinishRace() {
+    const formData = new FormData();
+    formData.set("raceId", race.id);
+    setIsFinishing(true);
+
+    try {
+      const result = await finishRaceAction({}, formData);
+
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+
+      if (result.success) {
+        toast.success(result.success);
+      }
+    } finally {
+      setIsFinishing(false);
+    }
+  }
+
+  async function handleSaveRace() {
+    const formData = new FormData();
+    formData.set("raceId", race.id);
+    setIsSaving(true);
+
+    try {
+      const result = await saveFinishedRaceAction({}, formData);
+
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+
+      if (result.success) {
+        toast.success(result.success);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   useEffect(() => {
-    if (race.finishedAt) {
+    if (race.finishedAt || race.pausedAt) {
       return;
     }
 
@@ -101,21 +173,24 @@ export function RaceTimerCard({ race }: RaceTimerCardProps) {
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [race.finishedAt, race.startedAt]);
+  }, [race.finishedAt, race.pausedAt, race.startedAt]);
 
   return (
     <Card className="shadow-sm">
       <Accordion type="single" collapsible>
         <AccordionItem className="border-none" value={race.id}>
-          <div className="px-6 pt-6">
+          <div className="px-6">
             <AccordionTrigger className="min-w-0 items-center rounded-lg p-0 hover:no-underline">
               <div className="flex min-w-0 flex-1 items-center gap-3 pr-3 text-left">
-                <CardTitle className="min-w-0 flex-1 truncate">{race.name}</CardTitle>
-                <span className="hidden min-w-0 max-w-28 truncate text-sm text-muted-foreground sm:inline">{race.division}</span>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <CardTitle className="min-w-0 truncate">{race.name}</CardTitle>
+                  <Badge className="shrink-0" variant="outline">
+                    {race.division}
+                  </Badge>
+                </div>
                 <span className="shrink-0 font-mono text-lg font-semibold tabular-nums text-foreground">{formatDuration(elapsed)}</span>
-                <span className="shrink-0 text-xs uppercase tracking-[0.18em] text-muted-foreground">{race.lapEvents.length}/16</span>
-                <Badge className="shrink-0" variant={isFinished ? "secondary" : "default"}>
-                  {isFinished ? "Finished" : "Running"}
+                <Badge className="shrink-0" variant={isFinished || isPaused ? "secondary" : "default"}>
+                  {statusLabel}
                 </Badge>
               </div>
             </AccordionTrigger>
@@ -129,14 +204,67 @@ export function RaceTimerCard({ race }: RaceTimerCardProps) {
                   Total Time
                 </div>
                 <div className="mt-2 font-mono text-4xl font-semibold tabular-nums">{formatDuration(elapsed)}</div>
+                <p className="mt-2 text-sm text-primary-foreground/70">{race.division} · Age {race.ageGroup}</p>
               </div>
 
-              <Button className="w-full" disabled={isFinished || !nextStep || isRecording} onClick={handleRecordLap} type="button">
+              {!isFinished ? (
+                <Button className="w-full" disabled={isPausing || isRecording} onClick={handlePauseToggle} type="button" variant="outline">
+                  {isPausing ? <Loader2 className="animate-spin" /> : isPaused ? <Play /> : <Pause />}
+                  {isPausing ? "처리 중" : isPaused ? "재개" : "일시정지"}
+                </Button>
+              ) : null}
+
+              <Button className="w-full" disabled={isFinished || isPaused || !nextStep || isRecording} onClick={handleRecordLap} type="button">
                 {isRecording ? <Loader2 className="animate-spin" /> : <Timer />}
-                {isRecording ? "기록 중" : (nextStep?.label ?? "Complete")}
+                {isRecording ? "기록 중" : isPaused ? "정지 중" : (nextStep?.label ?? "Complete")}
               </Button>
 
-              {isFinished ? <RaceSplitsDialog race={race} /> : null}
+              {!isFinished ? (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button className="w-full" disabled={isFinishing || isRecording || isPausing} type="button" variant="secondary">
+                      {isFinishing ? <Loader2 className="animate-spin" /> : <Square />}
+                      {isFinishing ? "종료 중" : "레이스 종료"}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>레이스를 종료할까요?</AlertDialogTitle>
+                      <AlertDialogDescription>현재 기록된 랩까지만 저장되고, 부족한 Split은 -로 표시됩니다. 종료 후에는 랩 기록이나 재개를 할 수 없습니다.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>취소</AlertDialogCancel>
+                      <AlertDialogAction disabled={isFinishing} onClick={handleFinishRace}>
+                        {isFinishing ? <Loader2 className="animate-spin" /> : null}
+                        종료
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              ) : null}
+
+              {isFinished ? (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <RaceSplitsDialog race={race} />
+                  {accountMode === "guest" ? (
+                    <AuthDialog
+                      defaultMode="signup"
+                      description="회원가입하면 이 브라우저에서 완료한 레이스를 My Page에 저장할 수 있습니다. 현재 비회원 기록은 계정 전환 후에도 유지됩니다."
+                      trigger={
+                        <Button className="w-full" type="button" variant="default">
+                          <Save />
+                          회원가입하고 저장하기
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <Button className="w-full" disabled={Boolean(race.savedAt) || isSaving} onClick={handleSaveRace} type="button" variant={race.savedAt ? "secondary" : "default"}>
+                      {isSaving ? <Loader2 className="animate-spin" /> : race.savedAt ? <Check /> : <Save />}
+                      {isSaving ? "저장 중" : race.savedAt ? "저장됨" : "저장하기"}
+                    </Button>
+                  )}
+                </div>
+              ) : null}
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">

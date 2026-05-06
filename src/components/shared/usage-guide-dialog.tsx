@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 const GUIDE_STEPS = [
-  "레이스 시작 버튼으로 카드를 추가합니다.",
+  "레이스 시작 버튼으로 레이스를 추가합니다.",
   "선수 이름과 디비전을 입력합니다.",
   "스테이션 In/Out을 순서대로 기록합니다.",
 ];

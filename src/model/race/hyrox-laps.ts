@@ -22,6 +22,10 @@ export const HYROX_DIVISIONS = [
 
 export type HyroxDivision = (typeof HYROX_DIVISIONS)[number];
 
+export const HYROX_AGE_GROUPS = ["16-24", "25-29", "30-34", "35-39", "40-44", "45-49", "50-54", "55-59", "60-64"] as const;
+
+export type HyroxAgeGroup = (typeof HYROX_AGE_GROUPS)[number];
+
 const STATIONS = [
   "Ski",
   "Sled Push",
